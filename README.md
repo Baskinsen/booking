@@ -1,36 +1,31 @@
-# Tidyslot
+# book.ayooluwa.me
 
-Self-hosted booking, a small alternative to Cal.com. Visitors pick a time in their own time zone
-and the call lands on your Google Calendar with a Google Meet link.
+Ayooluwa Babalola's booking page. Visitors pick a 15 or 30 minute call in their own time zone and
+it's booked instantly on his Google Calendar with a Google Meet link.
 
-| Folder | What it is |
+Built on [**Tidyslot**](https://github.com/Baskinsen/tidyslot) ([tidyslot.ayooluwa.me](https://tidyslot.ayooluwa.me)).
+This repo is just the configuration and the page around it:
+
+| File | What it does |
 | --- | --- |
-| [`packages/tidyslot`](packages/tidyslot) | **`tidyslot`**: the library (server handlers, React widget, Google auth CLI). See its [README](packages/tidyslot/README.md) to use it in your own app. |
-| [`apps/landing`](apps/landing) | [tidyslot.ayooluwa.me](https://tidyslot.ayooluwa.me), the product page with a live sandboxed demo |
-| [`apps/web`](apps/web) | [book.ayooluwa.me](https://book.ayooluwa.me), Ayooluwa's booking page, built on the library and the reference example |
+| [`src/lib/booking.ts`](src/lib/booking.ts) | Hours (Mon–Fri 7–9 pm, Sat 10 am–2 pm, Africa/Lagos), lengths, notice, Google Calendar and Redis |
+| [`src/app/api/booking/[...path]/route.ts`](src/app/api/booking/[...path]/route.ts) | Mounts Tidyslot's API under `/api/booking` |
+| [`src/app/page.tsx`](src/app/page.tsx) | The page with the booking widget |
+| [`src/config/env.ts`](src/config/env.ts) | Validates the environment at startup |
 
 ## Develop
 
 ```bash
 pnpm install
-pnpm test          # library unit and API tests
-pnpm build         # library, then the site
-pnpm dev           # the site on localhost (library built first: pnpm --filter tidyslot build)
+pnpm dev
 ```
 
-For a fake calendar locally, put `CALENDAR_DRIVER=memory` and `OWNER_EMAIL=you@example.com` in
-`apps/web/.env.local`. See [`apps/web/.env.example`](apps/web/.env.example) for the real settings.
+For a fake calendar, put `CALENDAR_DRIVER=memory` and `OWNER_EMAIL=you@example.com` in `.env.local`.
+The real settings are listed in [`.env.example`](.env.example). Mint the Google refresh token with
+`pnpm google:auth`.
 
 ## Deploy
 
-Two Vercel projects from this repo: `tidyslot` (root directory `apps/landing`, no secrets) and `booking`.
-
-### apps/web on Vercel
-
-Vercel project root directory: `apps/web`. Its build script builds the library first. Environment:
-`OWNER_EMAIL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REFRESH_TOKEN`, plus
-`KV_REST_API_URL` / `KV_REST_API_TOKEN` from the Upstash integration.
-
-## License
-
-MIT © Ayooluwa Babalola
+Vercel project `booking` (repo root). Environment: `OWNER_EMAIL`, `GOOGLE_CLIENT_ID`,
+`GOOGLE_CLIENT_SECRET`, `GOOGLE_REFRESH_TOKEN`, plus `KV_REST_API_URL` / `KV_REST_API_TOKEN` from
+the Upstash integration.
