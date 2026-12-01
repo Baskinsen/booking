@@ -5,7 +5,7 @@ import { Mark } from '@/components/mark';
 import { ThemeSwitch } from '@/components/theme-switch';
 import { SITE } from '@/constants/site';
 import { DEFAULT_THEME, THEME_INIT_SCRIPT } from '@/constants/theme';
-import '@baskinsen/booking/styles.css';
+import 'tidyslot/styles.css';
 import './globals.css';
 
 const geistSans = Geist({ variable: '--font-geist-sans', subsets: ['latin'] });

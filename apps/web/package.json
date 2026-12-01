@@ -4,14 +4,14 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "pnpm --filter @baskinsen/booking build && next build",
+    "build": "pnpm --filter tidyslot build && next build",
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "google:auth": "booking-google-auth"
+    "google:auth": "tidyslot-google-auth"
   },
   "dependencies": {
-    "@baskinsen/booking": "workspace:*",
+    "tidyslot": "workspace:*",
     "@upstash/redis": "^1.41.1",
     "lucide-react": "^1.85.0",
     "next": "16.4.6",

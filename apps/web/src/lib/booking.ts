@@ -1,5 +1,5 @@
 import 'server-only';
-import { createBooking, googleCalendar, memoryCalendar, memoryStore, upstashStore } from '@baskinsen/booking/server';
+import { createBooking, googleCalendar, memoryCalendar, memoryStore, upstashStore } from 'tidyslot/server';
 import { Redis } from '@upstash/redis';
 import pino from 'pino';
 import { readEnv } from '@/config/env';

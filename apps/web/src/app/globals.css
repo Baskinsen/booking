@@ -3,9 +3,9 @@
 /* Same tokens as the portfolio (ayooluwa.me), so the two read as one site. */
 
 /* The booking widget uses this site's fonts. */
-.bk-root {
-  --bk-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
-  --bk-mono: var(--font-geist-mono), ui-monospace, "SF Mono", Menlo, monospace;
+.ts-root {
+  --ts-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --ts-mono: var(--font-geist-mono), ui-monospace, "SF Mono", Menlo, monospace;
 }
 :root,
 [data-theme="dark"] {

@@ -1,6 +1,6 @@
 'use client';
 
-import { BookingWidget, type PublicBookingConfig } from '@baskinsen/booking/react';
+import { BookingWidget, type PublicBookingConfig } from 'tidyslot/react';
 import { useTheme } from '@/hooks/use-theme';
 
 interface BookingSectionProps {

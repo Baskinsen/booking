@@ -1,11 +1,11 @@
 {
-  "name": "booking-monorepo",
+  "name": "tidyslot-monorepo",
   "private": true,
   "packageManager": "pnpm@9.15.4",
   "scripts": {
-    "build": "pnpm --filter @baskinsen/booking build && pnpm --filter web build",
+    "build": "pnpm --filter tidyslot build && pnpm --filter web build && pnpm --filter landing build",
     "dev": "pnpm --filter web dev",
-    "test": "pnpm --filter @baskinsen/booking test",
+    "test": "pnpm --filter tidyslot test",
     "typecheck": "pnpm -r typecheck",
     "lint": "pnpm -r lint"
   }
