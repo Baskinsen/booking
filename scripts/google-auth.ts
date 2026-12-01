@@ -1,0 +1,101 @@
+/**
+ * One-time setup: signs in to Google as the calendar owner and prints the refresh token the
+ * booking app uses. Run with `pnpm google:auth` after putting GOOGLE_CLIENT_ID and
+ * GOOGLE_CLIENT_SECRET (a "Desktop app" OAuth client) in .env.local.
+ */
+import { execFile } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { createServer } from 'node:http';
+import { loadEnvFile } from 'node:process';
+
+const PORT = 53682;
+const REDIRECT_URI = `http://127.0.0.1:${PORT}/callback`;
+const SCOPES = [
+  'https://www.googleapis.com/auth/calendar.events',
+  'https://www.googleapis.com/auth/calendar.freebusy',
+  'https://www.googleapis.com/auth/gmail.send',
+];
+
+try {
+  loadEnvFile('.env.local');
+} catch {
+  // No .env.local; fall back to variables already in the shell.
+}
+
+const clientId = process.env.GOOGLE_CLIENT_ID;
+const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
+if (!clientId || !clientSecret) {
+  console.error('Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in .env.local first.');
+  process.exit(1);
+}
+
+const state = randomBytes(16).toString('hex');
+const authUrl = new URL('https://accounts.google.com/o/oauth2/v2/auth');
+authUrl.search = new URLSearchParams({
+  client_id: clientId,
+  redirect_uri: REDIRECT_URI,
+  response_type: 'code',
+  scope: SCOPES.join(' '),
+  access_type: 'offline',
+  prompt: 'consent',
+  state,
+}).toString();
+
+interface TokenResponse {
+  refresh_token?: string;
+  error?: string;
+  error_description?: string;
+}
+
+async function exchange(code: string): Promise<TokenResponse> {
+  const response = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      code,
+      client_id: clientId ?? '',
+      client_secret: clientSecret ?? '',
+      redirect_uri: REDIRECT_URI,
+      grant_type: 'authorization_code',
+    }),
+    signal: AbortSignal.timeout(15_000),
+  });
+  return (await response.json()) as TokenResponse;
+}
+
+const server = createServer((req, res) => {
+  const url = new URL(req.url ?? '/', REDIRECT_URI);
+  if (url.pathname !== '/callback') {
+    res.writeHead(404).end();
+    return;
+  }
+  const code = url.searchParams.get('code');
+  if (url.searchParams.get('state') !== state || !code) {
+    res.writeHead(400).end('Sign-in failed or was cancelled. Check the terminal.');
+    console.error('Sign-in failed:', url.searchParams.get('error') ?? 'state mismatch');
+    server.close();
+    process.exitCode = 1;
+    return;
+  }
+  exchange(code)
+    .then((tokens) => {
+      if (!tokens.refresh_token) {
+        throw new Error(tokens.error_description ?? tokens.error ?? 'no refresh_token in response');
+      }
+      res.writeHead(200, { 'content-type': 'text/plain' }).end('Done. You can close this tab and return to the terminal.');
+      console.log('\nAdd this to .env.local and to the Vercel project (Production):\n');
+      console.log(`GOOGLE_REFRESH_TOKEN=${tokens.refresh_token}\n`);
+    })
+    .catch((err: unknown) => {
+      res.writeHead(500).end('Token exchange failed. Check the terminal.');
+      console.error('Token exchange failed:', err);
+      process.exitCode = 1;
+    })
+    .finally(() => server.close());
+});
+
+server.listen(PORT, '127.0.0.1', () => {
+  console.log('Opening Google sign-in. Sign in as the calendar owner and allow access.\n');
+  console.log(`If no browser opens, visit:\n${authUrl.toString()}\n`);
+  execFile('open', [authUrl.toString()], () => undefined);
+});

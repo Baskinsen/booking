@@ -1,36 +1,72 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# book.ayooluwa.me
 
-## Getting Started
+Ayooluwa Babalola's self-hosted booking page, used in place of Cal.com. Visitors pick a 15 or 30 minute
+call, see free times in their own time zone, and book instantly. The event goes on Ayooluwa's Google
+Calendar with a Google Meet link, Google emails the visitor the invite, and Ayooluwa gets an email from
+his own Gmail.
 
-First, run the development server:
+Next.js 16 (App Router, Cache Components) · TypeScript · Tailwind CSS 4 · Google Calendar + Gmail APIs ·
+Upstash Redis · Vercel.
+
+## How it works
+
+- **Availability** lives in [`src/constants/availability.ts`](src/constants/availability.ts):
+  Mon–Fri 7–9 pm and Sat 10 am–2 pm (Africa/Lagos), 12 hours' notice, 3 weeks ahead.
+- `GET /api/slots?length=30` builds the slots those rules offer and drops any that overlap the busy
+  times from Google Calendar free/busy.
+- `POST /api/bookings` (rate-limited per IP: 5 an hour, 15 a day) checks that the start is a slot the
+  rules offer, then:
+  1. claims each 15-minute block the meeting covers with `SET NX` in Redis, so of two simultaneous
+     requests only one gets through;
+  2. re-checks Google free/busy (catches anything booked elsewhere);
+  3. creates the event with a Meet link and `sendUpdates=all` (Google emails the visitor the invite);
+  4. emails the owner through Gmail.
+  If anything fails, the claimed blocks are released. They expire on their own after 15 minutes,
+  by which time the calendar event is the record, so cancelling in Google Calendar frees the slot.
+
+Code layout follows the house standards: route handlers in `src/app/api` (parse, rate-limit, map
+errors), business rules in `src/server/booking/booking.service.ts`, Google/Redis adapters behind
+ports in `src/types/calendar.ts`, pure helpers in `src/lib`, types in `src/types`.
+
+## Local development
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
+pnpm install
+cp .env.example .env.local   # or use CALENDAR_DRIVER=memory + OWNER_EMAIL for a fake calendar
 pnpm dev
-# or
-bun dev
+pnpm test        # unit tests: slot rules, double-booking lock, rate limiter
+pnpm typecheck && pnpm lint
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+With `CALENDAR_DRIVER=memory` and no Redis variables, everything runs in memory (local only; the
+config refuses this on Vercel).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## One-time Google setup (owner)
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+1. In [Google Cloud console](https://console.cloud.google.com/), create a project (e.g. "booking").
+2. **APIs & Services → Library**: enable **Google Calendar API** and **Gmail API**.
+3. **Google Auth Platform → Branding**: app name "Book a call", your email as support and developer
+   contact. **Audience**: User type *External*, then **Publish app** (status *In production*).
+   Publishing matters: in *Testing*, refresh tokens expire after 7 days. You don't need Google's
+   verification because you're the only account that signs in. You'll see an "unverified app"
+   warning once.
+4. **Data access → Add scopes**: `.../auth/calendar.events`, `.../auth/calendar.freebusy`,
+   `.../auth/gmail.send`.
+5. **Clients → Create client → Desktop app**. Put the client ID and secret in `.env.local` as
+   `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
+6. Run `pnpm google:auth`, sign in with the calendar's Google account, choose *Advanced → Go to
+   Book a call*, allow the three permissions, and copy the printed `GOOGLE_REFRESH_TOKEN`.
+7. Add the four values to Vercel (Production):
 
-## Learn More
+   ```bash
+   vercel env add GOOGLE_CLIENT_ID production
+   vercel env add GOOGLE_CLIENT_SECRET production
+   vercel env add GOOGLE_REFRESH_TOKEN production
+   vercel env add OWNER_EMAIL production
+   vercel deploy --prod
+   ```
 
-To learn more about Next.js, take a look at the following resources:
+## Environment
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+See [`.env.example`](.env.example). Redis comes from the Upstash integration in the Vercel
+Marketplace (`KV_REST_API_URL` / `KV_REST_API_TOKEN`).
