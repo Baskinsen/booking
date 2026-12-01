@@ -1,4 +1,4 @@
-import type { NextRequest } from 'next/server';
+import { connection, type NextRequest } from 'next/server';
 import { HOST_TIME_ZONE, SLOTS_RATE_LIMIT } from '@/constants/availability';
 import { MeetingLengthSchema } from '@/lib/booking-schema';
 import { getContainer } from '@/server/get-container';
@@ -7,6 +7,8 @@ import type { SlotsResponse } from '@/types/booking';
 
 /** GET /api/slots?length=30 — free slot starts over the booking horizon. */
 export async function GET(request: NextRequest): Promise<Response> {
+  // Free times change by the minute: always answer at request time, never prerender.
+  await connection();
   const container = getContainer();
   try {
     const length = MeetingLengthSchema.safeParse(request.nextUrl.searchParams.get('length'));

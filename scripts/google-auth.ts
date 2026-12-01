@@ -1,14 +1,16 @@
 /**
- * One-time setup: signs in to Google as the calendar owner and prints the refresh token the
- * booking app uses. Run with `pnpm google:auth` after putting GOOGLE_CLIENT_ID and
- * GOOGLE_CLIENT_SECRET (a "Desktop app" OAuth client) in .env.local.
+ * One-time setup: signs in to Google as the calendar owner and mints the refresh token the
+ * booking app uses, saving it to .env.local as GOOGLE_REFRESH_TOKEN. Run with `pnpm google:auth`
+ * after putting GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET (a "Desktop app" OAuth client) in .env.local.
  */
 import { execFile } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { loadEnvFile } from 'node:process';
 
 const PORT = 53682;
+const ENV_FILE = '.env.local';
 const REDIRECT_URI = `http://127.0.0.1:${PORT}/callback`;
 const SCOPES = [
   'https://www.googleapis.com/auth/calendar.events',
@@ -17,7 +19,7 @@ const SCOPES = [
 ];
 
 try {
-  loadEnvFile('.env.local');
+  loadEnvFile(ENV_FILE);
 } catch {
   // No .env.local; fall back to variables already in the shell.
 }
@@ -45,6 +47,21 @@ interface TokenResponse {
   refresh_token?: string;
   error?: string;
   error_description?: string;
+}
+
+/** Sets GOOGLE_REFRESH_TOKEN in .env.local, replacing any earlier value. */
+function saveRefreshToken(token: string): void {
+  let contents = '';
+  try {
+    contents = readFileSync(ENV_FILE, 'utf8');
+  } catch {
+    // No file yet; it is created below.
+  }
+  const line = `GOOGLE_REFRESH_TOKEN=${token}`;
+  const next = /^GOOGLE_REFRESH_TOKEN=.*$/m.test(contents)
+    ? contents.replace(/^GOOGLE_REFRESH_TOKEN=.*$/m, line)
+    : `${contents.trimEnd()}\n${line}\n`;
+  writeFileSync(ENV_FILE, next, { mode: 0o600 });
 }
 
 async function exchange(code: string): Promise<TokenResponse> {
@@ -83,8 +100,8 @@ const server = createServer((req, res) => {
         throw new Error(tokens.error_description ?? tokens.error ?? 'no refresh_token in response');
       }
       res.writeHead(200, { 'content-type': 'text/plain' }).end('Done. You can close this tab and return to the terminal.');
-      console.log('\nAdd this to .env.local and to the Vercel project (Production):\n');
-      console.log(`GOOGLE_REFRESH_TOKEN=${tokens.refresh_token}\n`);
+      saveRefreshToken(tokens.refresh_token);
+      console.log(`\nSaved GOOGLE_REFRESH_TOKEN to ${ENV_FILE}. Add it to the Vercel project too.`);
     })
     .catch((err: unknown) => {
       res.writeHead(500).end('Token exchange failed. Check the terminal.');

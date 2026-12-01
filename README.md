@@ -55,7 +55,7 @@ config refuses this on Vercel).
 5. **Clients → Create client → Desktop app**. Put the client ID and secret in `.env.local` as
    `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
 6. Run `pnpm google:auth`, sign in with the calendar's Google account, choose *Advanced → Go to
-   Book a call*, allow the three permissions, and copy the printed `GOOGLE_REFRESH_TOKEN`.
+   Book a call*, and allow the three permissions. The script saves `GOOGLE_REFRESH_TOKEN` to `.env.local`.
 7. Add the four values to Vercel (Production):
 
    ```bash
